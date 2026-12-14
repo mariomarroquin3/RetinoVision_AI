@@ -81,8 +81,25 @@ Be aware of what that number means:
   not measured.
 - The percentages shown per class are **not calibrated probabilities**. The model outputs a single score; the
   per-class bars are a visual approximation based on the distance to the decision thresholds.
-- Trained only on EyePACS images; performance on other cameras or populations is unknown.
+- Trained only on EyePACS images. On two external public datasets (not used for training or tuning) it reached
+  QWK 0.86 (IDRiD, n=455) and 0.80 (APTOS 2019, balanced sample of 500), with referable-DR sensitivity of
+  0.93–0.98. See [External validation](#external-validation).
+- It is **not reliable for the intermediate stages**: *mild* and *moderate* are often predicted as a more
+  severe stage, so the app tends to over-estimate severity. Treat the stage as a screening hint, not a diagnosis.
 - The hardest boundary is *no retinopathy* vs. *mild*.
+
+### External validation
+
+Thresholds untouched, single forward pass, bootstrap 95 % CI. "Referable" = moderate or worse.
+
+| Dataset | QWK (95 % CI) | Referable sensitivity | Referable specificity | AUC |
+|---|---|---|---|---|
+| IDRiD (455 images) | 0.862 (0.833–0.886) | 0.928 | 0.914 | 0.982 |
+| APTOS 2019 (500 images, 100 per grade) | 0.803 (0.765–0.834) | 0.977 | 0.625* | 0.934 |
+
+\* Specificity is low because the sample is balanced; re-weighted to APTOS' natural class frequencies it is
+about 0.87 (sensitivity about 0.95). Recall for *mild* and *moderate* is only 0.18–0.39. Details, caveats and the
+scripts to reproduce this are in [`evaluation/`](evaluation/README.md). This is not a clinical validation.
 
 ## API
 
@@ -103,6 +120,7 @@ inference.py        Model loading, preprocessing, Grad-CAM, uncertainty detectio
 rag.py              LLM explanation with fallback chain and template fallback
 rag_knowledge.py    Local clinical knowledge base used for retrieval
 model/              Model checkpoint (weights + thresholds)
+evaluation/         External-validation scripts and per-image scores (no images)
 templates/ static/  Jinja2 pages, CSS and JavaScript (map, classifier, history)
 FUENTES.md          Sources and verification of the care-center directory
 ```
