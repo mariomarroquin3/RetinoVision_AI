@@ -106,6 +106,13 @@ templates/ static/  Jinja2 pages, CSS and JavaScript (map, classifier, history)
 FUENTES.md          Sources and verification of the care-center directory
 ```
 
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
 ## Privacy
 
 Uploaded images are processed in memory and never stored. The history lives in your browser's
