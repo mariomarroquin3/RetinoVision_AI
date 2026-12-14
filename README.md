@@ -14,8 +14,9 @@ Web app that grades **diabetic retinopathy** (5 stages, 0–4) from retinal fund
 
 - **Grading with explainability** — EfficientNet-B3 ordinal-regression model with Grad-CAM over the last
   convolutional layer.
-- **Uncertainty abstention** — when the model cannot separate stages with confidence, the app says so and
-  recommends seeing a professional instead of showing a single class as if it were reliable.
+- **Uncertainty abstention** — when the model's score falls very close to a decision threshold (two neighboring stages
+  equally plausible), the app names both stages and recommends seeing a professional instead of showing a
+  single class as if it were reliable.
 - **Plain-language explanation (RAG)** — retrieves passages from a local clinical knowledge base and writes the
   explanation with an LLM via [OpenRouter](https://openrouter.ai) (optional). Without an API key, or if the
   call fails, it falls back to a deterministic template: the feature never breaks.

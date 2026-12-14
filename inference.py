@@ -75,13 +75,21 @@ DISCLAIMER = (
 )
 
 # ============================================================
-# DETECCIÓN DE INCERTIDUMBRE — el modelo se "abstiene" cuando varias clases
-# compiten de forma muy cercana por la predicción, en vez de mostrar una
-# clase top que en realidad no es confiable.
+# DETECCIÓN DE INCERTIDUMBRE — el modelo se "abstiene" cuando no puede afirmar
+# con confianza una etapa concreta, en vez de mostrar una clase que en realidad
+# no es confiable.
+#
+# El modelo es de regresión ordinal: produce UN puntaje continuo que los
+# umbrales convierten en etapa. La ambigüedad real es, por tanto, que el puntaje
+# caiga muy cerca de un umbral (dos etapas vecinas igual de plausibles). Las
+# pseudo-probabilidades por clase NO sirven para esto: con ellas la probabilidad
+# máxima nunca baja de ~0.42 y nunca compiten 3 clases, así que las reglas por
+# probabilidad solo se mantienen como red de seguridad.
 # ============================================================
-UNCERTAINTY_CLOSE_MARGIN = 0.12  # una clase se considera "muy cercana" a la top si está a <=12 pts porcentuales
-UNCERTAINTY_MIN_CLOSE_CLASSES = 3  # 3 o más clases compitiendo de cerca -> incierto
-UNCERTAINTY_LOW_CONFIDENCE = 0.35  # confianza máxima por debajo de esto también es incierto
+UNCERTAINTY_SCORE_MARGIN = 0.10  # puntaje a <0.10 de un umbral -> incierto
+UNCERTAINTY_CLOSE_MARGIN = 0.12  # (respaldo) una clase está "muy cercana" a la top si está a <=12 pts porcentuales
+UNCERTAINTY_MIN_CLOSE_CLASSES = 3  # (respaldo) 3 o más clases compitiendo de cerca -> incierto
+UNCERTAINTY_LOW_CONFIDENCE = 0.35  # (respaldo) confianza máxima por debajo de esto también es incierto
 
 UNCERTAINTY_MESSAGE = (
     "Resultado incierto. El modelo no logró distinguir con confianza entre varias "
@@ -90,13 +98,35 @@ UNCERTAINTY_MESSAGE = (
 )
 
 
-def detect_uncertainty(probs: list[float]) -> dict[str, Any]:
-    """Determina si la predicción es ambigua (varias clases con probabilidad
-    similar a la máxima) y por lo tanto el sistema debe abstenerse de afirmar
-    una clase concreta."""
+def _boundary_message(lower_class: int) -> str:
+    return (
+        "Resultado incierto. El puntaje del modelo está muy cerca del límite entre "
+        f"\"{CLASS_NAMES[lower_class]}\" y \"{CLASS_NAMES[lower_class + 1]}\", por lo que no es "
+        "posible afirmar cuál de las dos etapas corresponde a esta imagen. Se recomienda "
+        "visitar a un profesional de salud oftalmológica para una evaluación certera."
+    )
+
+
+def detect_uncertainty(
+    probs: list[float],
+    score: float | None = None,
+    thresholds: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Determina si la predicción es ambigua y el sistema debe abstenerse de
+    afirmar una clase concreta. Si se pasan `score` y `thresholds`, es incierta
+    cuando el puntaje está a menos de UNCERTAINTY_SCORE_MARGIN de algún umbral."""
+    if score is not None and thresholds is not None and len(thresholds) > 0:
+        distances = np.abs(np.asarray(thresholds, dtype=float) - score)
+        nearest = int(np.argmin(distances))
+        if distances[nearest] < UNCERTAINTY_SCORE_MARGIN:
+            return {
+                "is_uncertain": True,
+                "close_classes": [nearest, nearest + 1],
+                "message": _boundary_message(nearest),
+            }
+
     max_prob = max(probs)
     close_classes = [i for i, p in enumerate(probs) if (max_prob - p) <= UNCERTAINTY_CLOSE_MARGIN]
-
     is_uncertain = len(close_classes) >= UNCERTAINTY_MIN_CLOSE_CLASSES or max_prob < UNCERTAINTY_LOW_CONFIDENCE
 
     return {
@@ -104,6 +134,7 @@ def detect_uncertainty(probs: list[float]) -> dict[str, Any]:
         "close_classes": close_classes,
         "message": UNCERTAINTY_MESSAGE if is_uncertain else None,
     }
+
 
 eval_transform = T.Compose(
     [
@@ -480,7 +511,7 @@ def classify_image(image_pil: Image.Image) -> dict[str, Any]:
 
     predicted_class = int(result["predicted_class"])
     probs = [float(p) for p in result["probs"]]
-    uncertainty = detect_uncertainty(probs)
+    uncertainty = detect_uncertainty(probs, float(result["continuous_score"]), thresholds)
 
     return {
         "predicted_class": predicted_class,

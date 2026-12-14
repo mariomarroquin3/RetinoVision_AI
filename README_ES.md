@@ -13,8 +13,9 @@ en El Salvador.
 
 - **Clasificación explicable** — modelo EfficientNet-B3 de regresión ordinal con Grad-CAM sobre la última
   capa convolucional.
-- **Abstención por incertidumbre** — si el modelo no distingue las etapas con confianza, lo dice y recomienda
-  acudir a un profesional en vez de mostrar una clase como si fuera confiable.
+- **Abstención por incertidumbre** — si el puntaje del modelo cae muy cerca de un umbral de decisión (dos etapas vecinas
+  igual de plausibles), nombra ambas etapas y recomienda acudir a un profesional en vez de mostrar una clase
+  como si fuera confiable.
 - **Explicación en lenguaje sencillo (RAG)** — recupera fragmentos de una base de conocimiento clínico local y
   redacta con un LLM vía [OpenRouter](https://openrouter.ai) (opcional). Sin clave de API, o si falla, usa una
   plantilla determinística: la función nunca se rompe.
