@@ -28,13 +28,10 @@
         <div><span>Clases</span><b>{{ num_classes }} (0–4)</b></div>
       </div>
 
-      {% if test_metrics %}
-      <h3>Métricas en test</h3>
+      {% if val_metrics and val_metrics.get('qwk') is not none %}
+      <h3>Métrica de validación</h3>
       <div class="panel-list">
-        <div><span>QWK</span><b>{{ '%.3f'|format(test_metrics.get('qwk')) if test_metrics.get('qwk') is not none else '—' }}</b></div>
-        <div><span>F1 macro</span><b>{{ '%.3f'|format(test_metrics.get('f1_macro')) if test_metrics.get('f1_macro') is not none else '—' }}</b></div>
-        <div><span>Balanced Acc.</span><b>{{ '%.3f'|format(test_metrics.get('balanced_acc')) if test_metrics.get('balanced_acc') is not none else '—' }}</b></div>
-        <div><span>AUC-ROC</span><b>{{ '%.3f'|format(test_metrics.get('auc_roc_macro')) if test_metrics.get('auc_roc_macro') is not none else '—' }}</b></div>
+        <div><span>QWK (fold 0)</span><b>{{ '%.3f'|format(val_metrics.get('qwk')) }}</b></div>
       </div>
       {% endif %}
 

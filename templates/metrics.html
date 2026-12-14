@@ -2,42 +2,23 @@
 {% block title %}Métricas{% endblock %}
 
 {% macro metric_row(metrics) %}
+{% set items = [
+  ('qwk', 'QWK', 'Quadratic Weighted Kappa (métrica principal)'),
+  ('f1_macro', 'F1 macro', 'F1 promedio sin ponderar entre clases'),
+  ('f1_weighted', 'F1 weighted', 'F1 promedio ponderado por soporte'),
+  ('balanced_acc', 'Balanced Acc.', 'Exactitud balanceada por clase'),
+  ('accuracy', 'Accuracy', 'Exactitud global simple'),
+  ('auc_roc_macro', 'AUC-ROC macro', 'Área bajo la curva ROC (macro promedio)'),
+  ('auc_pr_macro', 'AUC-PR macro', 'Área bajo curva Precisión-Recall (macro)'),
+] %}
 <div class="metric-grid" style="grid-template-columns: repeat(3, 1fr);">
+  {% for key, label, desc in items if metrics.get(key) is not none %}
   <div class="metric-card">
-    <div class="metric-value">{{ '%.4f'|format(metrics.get('qwk')) if metrics.get('qwk') is not none else '—' }}</div>
-    <div class="metric-label">QWK</div>
-    <p class="metric-desc">Quadratic Weighted Kappa (métrica principal)</p>
+    <div class="metric-value">{{ '%.4f'|format(metrics.get(key)) }}</div>
+    <div class="metric-label">{{ label }}</div>
+    <p class="metric-desc">{{ desc }}</p>
   </div>
-  <div class="metric-card">
-    <div class="metric-value">{{ '%.4f'|format(metrics.get('f1_macro')) if metrics.get('f1_macro') is not none else '—' }}</div>
-    <div class="metric-label">F1 macro</div>
-    <p class="metric-desc">F1 promedio sin ponderar entre clases</p>
-  </div>
-  <div class="metric-card">
-    <div class="metric-value">{{ '%.4f'|format(metrics.get('f1_weighted')) if metrics.get('f1_weighted') is not none else '—' }}</div>
-    <div class="metric-label">F1 weighted</div>
-    <p class="metric-desc">F1 promedio ponderado por soporte</p>
-  </div>
-  <div class="metric-card">
-    <div class="metric-value">{{ '%.4f'|format(metrics.get('balanced_acc')) if metrics.get('balanced_acc') is not none else '—' }}</div>
-    <div class="metric-label">Balanced Acc.</div>
-    <p class="metric-desc">Exactitud balanceada por clase</p>
-  </div>
-  <div class="metric-card">
-    <div class="metric-value">{{ '%.4f'|format(metrics.get('accuracy')) if metrics.get('accuracy') is not none else '—' }}</div>
-    <div class="metric-label">Accuracy</div>
-    <p class="metric-desc">Exactitud global simple</p>
-  </div>
-  <div class="metric-card">
-    <div class="metric-value">{{ '%.4f'|format(metrics.get('auc_roc_macro')) if metrics.get('auc_roc_macro') is not none else '—' }}</div>
-    <div class="metric-label">AUC-ROC macro</div>
-    <p class="metric-desc">Área bajo la curva ROC (macro promedio)</p>
-  </div>
-  <div class="metric-card">
-    <div class="metric-value">{{ '%.4f'|format(metrics.get('auc_pr_macro')) if metrics.get('auc_pr_macro') is not none else '—' }}</div>
-    <div class="metric-label">AUC-PR macro</div>
-    <p class="metric-desc">Área bajo curva Precisión-Recall (macro)</p>
-  </div>
+  {% endfor %}
 </div>
 {% endmacro %}
 
@@ -46,17 +27,23 @@
   <div class="shell">
     <span class="eyebrow">Evaluación</span>
     <h1>Métricas del modelo</h1>
-    <p>Evaluación cuantitativa del clasificador sobre los conjuntos de validación y test.</p>
+    <p>Evaluación cuantitativa del clasificador. Solo se muestran las métricas que se midieron.</p>
   </div>
 </section>
 
 <section class="section">
   <div class="shell">
-    {% if not test_metrics %}
+    {% if not val_metrics and not test_metrics %}
       <div class="disclaimer-banner">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         <p>No hay métricas guardadas en este checkpoint.</p>
       </div>
+    {% elif not test_metrics %}
+      <p class="metric-note" style="margin-bottom: 18px;">
+        <strong>Validación (fold 0).</strong> Todavía no existe un conjunto de test independiente, por lo
+        que no se reportan métricas de test.
+      </p>
+      {{ metric_row(val_metrics) }}
     {% else %}
       <div class="tabs" role="tablist">
         <button type="button" class="tab-btn is-active" data-tab="test" role="tab" aria-selected="true">Test (evaluación final)</button>

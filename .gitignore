@@ -1,38 +1,36 @@
-﻿# Entornos virtuales (Virtual Environments)
+# Virtual environments
 venv/
 .venv/
 env/
 ENV/
-env.bak/
-venv.bak/
 
-# Caché de Python
+# Python cache
 __pycache__/
 *.py[cod]
-*.class
-*.so
 
-# Variables de entorno y credenciales
+# Environment variables and credentials
 .env
 .env.local
 
-# Reportes de retroalimentación clínica (datos locales, no código fuente)
+# Local feedback reports (user data, not source code)
 feedback/
 
-# Memoria/notas de Claude Code para este proyecto (no es parte del código fuente)
+# Local assistant notes / tooling config
 CLAUDE.md
+.claude/
 
-# IDEs y editores
+# Model checkpoints: only the slim release checkpoint is versioned (43 MB).
+# Anything else (e.g. full training checkpoints with optimizer state) stays local.
+model/*
+!model/retinovision_ordinal_fold0.pth
+
+# Node (not used by the app)
+node_modules/
+package-lock.json
+
+# IDEs and OS
 .vscode/
 .idea/
 *.swp
-*.swo
-
-# Sistema operativo
 .DS_Store
 Thumbs.db
-model/best_model_v2.pth
-model/best_checkpoint_full_fold0
-# .pth de 123 MB: supera el límite de 100 MB por archivo de GitHub (sin Git
-# LFS). Se queda solo local; MODEL_PATH en inference.py ya apunta ahí.
-model/best_checkpoint_full_fold0.pth
