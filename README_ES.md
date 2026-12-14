@@ -94,6 +94,13 @@ Qué significa ese número:
 
 Páginas: `/`, `/clasificador`, `/metricas`, `/acerca`, `/lugares-de-ayuda`.
 
+## Pruebas
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
 ## Privacidad
 
 Las imágenes se procesan en memoria y no se guardan. El historial vive en el `localStorage` de tu navegador.
