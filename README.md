@@ -1,92 +1,75 @@
-## Estructura del proyecto
+# RetinoVision AI
 
-```
-webapp/
-├── app.py                 # Servidor Flask: rutas de páginas + API JSON
-├── inference.py            # Carga del modelo, preprocesamiento y Grad-CAM
-├── requirements.txt
-├── model/
-│   └── best_model_v2.pth   # Checkpoint entrenado (EfficientNet-B3)
-├── templates/               # Páginas Jinja2
-│   ├── base.html            # Layout compartido (header, footer, tema oscuro)
-│   ├── index.html           # Inicio
-│   ├── classifier.html      # Clasificador
-│   ├── metrics.html         # Métricas
-│   └── about.html           # Acerca del proyecto
-└── static/
-    ├── css/styles.css       # Sistema de diseño completo
-    ├── js/
-    │   ├── app.js            # Tema oscuro/claro, menú móvil
-    │   └── classifier.js     # Subida de imagen, llamada a la API, resultados
-    └── img/favicon.svg
-```
+Diabetic retinopathy grading from retinal fundus photographs, with visual explanations and an explicit "not sure" answer when the evidence is ambiguous.
 
-## Instalación
+> Academic and demonstration project. It is not a medical device and must not be used for clinical diagnosis. Spanish documentation: [README_ES.md](README_ES.md).
 
-Requiere Python 3.10+.
+## What it does
+
+- Grades a fundus image into one of five severity levels (0 = no retinopathy, 4 = proliferative).
+- Shows a Grad-CAM heat map so a person can check whether the network looks at retinal lesions or at irrelevant artifacts such as lens reflections.
+- Flags the result as uncertain when three or more classes compete closely or the top probability is low, instead of forcing a grade.
+- Explains the result in plain language using a small local knowledge base. If no language-model key is configured or the API fails, it falls back to a deterministic template built from the same context.
+- Lists eye-care centers in El Salvador. The curated directory is documented source by source in [FUENTES.md](FUENTES.md); anything from live OpenStreetMap queries is shown with an "unverified" warning.
+
+## Model
+
+- **Backbone:** `tf_efficientnet_b3.ns_jft_in1k` (EfficientNet-B3, pretrained) through `timm`.
+- **Formulation:** ordinal regression (`num_classes=1`) with decision thresholds calibrated by directly optimizing quadratic weighted kappa (QWK). Grades are ordered, so confusing "none" with "mild" is a smaller error than confusing it with "proliferative", and accuracy alone hides that.
+- **Preprocessing:** adaptive crop, Ben Graham illumination normalization, circular mask, resize to 512x512, ImageNet normalization.
+- **Explainability:** Grad-CAM on the `conv_head` activation.
+- **Data:** EyePACS Diabetic Retinopathy (Kaggle), about 35,000 labeled images and heavily imbalanced: most images are grade 0 and grades 3 and 4 are rare.
+
+## Results
+
+Validation QWK is **0.7806**, measured on a single fold (fold 0) at native 512x512 resolution. This is a validation number from one split, not a cross-validated or independent test result, and it should be read that way.
+
+## Limitations
+
+- One validation fold; no external validation on images from other cameras or populations.
+- Severe and proliferative grades are rare in the training data.
+- Natural-language explanations are generated from a local knowledge base and are not medical advice.
+- The model has not been evaluated for clinical use.
+
+## Run locally
+
+Requires Python 3.10 or newer.
 
 ```bash
-cd webapp
 python -m venv venv
-source venv/bin/activate        # En Windows: venv\Scripts\activate
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-> **Nota sobre PyTorch:** si tu equipo tiene GPU con CUDA, instala la variante de `torch` /
-> `torchvision` correspondiente desde https://pytorch.org/get-started/locally/ *antes* de correr
-> `pip install -r requirements.txt`, o edita esa línea para que apunte al índice de PyTorch con
-> soporte CUDA. Sin GPU, la versión CPU funciona sin cambios adicionales (algo más lenta por
-> imagen).
-
-## Ejecución en desarrollo
-
-```bash
 python app.py
 ```
 
-Esto levanta el servidor en `http://127.0.0.1:5000`. El modelo se carga de forma perezosa (la
-primera petición que lo necesite tarda unos segundos más mientras se carga el checkpoint en
-memoria; las siguientes son inmediatas).
+The app starts at `http://127.0.0.1:5000`. The checkpoint loads on the first request that needs it, so that request is slower.
 
-## Ejecución en producción
+If you have a CUDA GPU, install the matching `torch` and `torchvision` build from https://pytorch.org/get-started/locally/ before `pip install -r requirements.txt`.
 
-El servidor de desarrollo de Flask (`python app.py`) no está pensado para producción. Usa
-`gunicorn` (incluido en `requirements.txt`):
+For production, use `gunicorn -w 1 -b 0.0.0.0:8000 app:app`. Each worker keeps its own copy of the model in memory.
 
-```bash
-gunicorn -w 2 -b 0.0.0.0:8000 app:app
+### Optional configuration
+
+Copy `.env.example` to `.env`. `OPENROUTER_API_KEY` enables the language-model explanation; leave it empty to use the local template. The key is never committed.
+
+## Project layout
+
+```
+app.py                Flask server: pages and JSON API
+inference.py          Model loading, preprocessing, Grad-CAM, uncertainty rule
+rag.py                Explanation generation (retrieval + template fallback)
+rag_knowledge.py      Local clinical knowledge base
+model/                Trained checkpoint
+templates/, static/   Web interface
+FUENTES.md            Sources and verification for the eye-care directory
 ```
 
-Usa `-w 1` si la memoria disponible es limitada — cada worker carga su propia copia del modelo en
-memoria la primera vez que lo necesita.
+## API
 
-## Páginas y rutas
+| Route | Purpose |
+|---|---|
+| `POST /api/clasificar` | Receives an image and returns the grade, probabilities, uncertainty flag and Grad-CAM overlay |
+| `POST /api/explicar` | Plain-language explanation of a result |
+| `GET /api/salud` | Model status for health checks |
 
-| Ruta                | Página                                             |
-|----------------------|-----------------------------------------------------|
-| `/`                  | Inicio — presentación del proyecto y métricas clave |
-| `/clasificador`      | Subida de imagen y resultado con Grad-CAM            |
-| `/metricas`          | Métricas de validación y test (QWK, F1, AUC, etc.)   |
-| `/acerca`            | Metodología, dataset, arquitectura y limitaciones    |
-| `POST /api/clasificar` | API JSON: recibe una imagen, devuelve la predicción |
-| `GET /api/salud`     | Estado del modelo (para monitoreo/healthchecks)      |
-
-## Qué cambió respecto a la versión Streamlit
-
-- **Streamlit eliminado por completo** — ya no hay `st.Page`, `st.navigation` ni widgets nativos de
-  Streamlit. Todo el frontend es HTML/CSS/JS propio servido por Flask.
-- **Diseño rediseñado desde cero**: paleta clínica (tinta marina + teal de instrumental oftálmico),
-  tipografía editorial (Lora + Plus Jakarta Sans + IBM Plex Mono para datos), un gráfico SVG
-  animado de "escaneo de retina" en el hero, tarjetas de métricas tipo instrumento, y modo
-  oscuro/claro persistente (`localStorage`).
-- **Subida de imagen por arrastrar-y-soltar** (drag & drop) en vez del uploader nativo de Streamlit,
-  con vista previa, manejo de errores y barras de probabilidad animadas por clase.
-- **Arquitectura cliente-servidor real**: la clasificación ocurre vía `fetch` a una API JSON
-  (`/api/clasificar`), lo que hace mucho más simple desplegar el frontend y el backend por
-  separado si se desea en el futuro.
-- **Modelo de regresión ordinal y preprocesamiento Ben Graham**: backbone EfficientNet-B3 (`tf_efficientnet_b3.ns_jft_in1k`) con `num_classes=1` acoplado a umbrales de decisión calibrados por optimización de QWK (`best_val_qwk: 0.7806` en Fold 0), preprocesamiento con recorte adaptativo relativo, normalización Ben Graham y enmascaramiento circular a 512×512, con Grad-CAM aplicado directamente sobre la activación continua en `conv_head`.
-
-## Aviso
-
-Este proyecto es académico/demostrativo. No constituye un dispositivo médico ni debe usarse para
-diagnóstico clínico real.
+Pages: `/` home, `/clasificador` classifier, `/metricas` metrics, `/acerca` methodology, `/lugares-de-ayuda` help centers.
