@@ -30,8 +30,8 @@ Web app that grades **diabetic retinopathy** (5 stages, 0–4) from retinal fund
 Requires Python 3.10+. The model checkpoint (43 MB) is included in the repository.
 
 ```bash
-git clone https://github.com/mariomarroquin3/streamlit_app_v2.git
-cd streamlit_app_v2
+git clone https://github.com/mariomarroquin3/RetinoVision_AI.git
+cd RetinoVision_AI
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
