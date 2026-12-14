@@ -1,6 +1,6 @@
 # RetinoVision AI
 
-[Español](README.es.md) · English
+[Español](README_ES.md) · English
 
 Web app that grades **diabetic retinopathy** (5 stages, 0–4) from retinal fundus photographs and shows
 *why* with Grad-CAM heatmaps. Built for the EUREKA competition (health sciences) in El Salvador.
