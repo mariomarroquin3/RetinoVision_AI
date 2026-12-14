@@ -62,16 +62,8 @@
       </svg>
 
       <div class="metric-chip chip-1">
-        <span class="chip-value">{{ '%.3f'|format(test_metrics.get('qwk')) if test_metrics.get('qwk') is not none else '—' }}</span>
-        <span class="chip-label">QWK</span>
-      </div>
-      <div class="metric-chip chip-2">
-        <span class="chip-value">{{ '%.3f'|format(test_metrics.get('f1_macro')) if test_metrics.get('f1_macro') is not none else '—' }}</span>
-        <span class="chip-label">F1 macro</span>
-      </div>
-      <div class="metric-chip chip-3">
-        <span class="chip-value">{{ '%.3f'|format(test_metrics.get('auc_roc_macro')) if test_metrics.get('auc_roc_macro') is not none else '—' }}</span>
-        <span class="chip-label">AUC-ROC</span>
+        <span class="chip-value">{{ '%.3f'|format(val_metrics.get('qwk')) if val_metrics.get('qwk') is not none else '—' }}</span>
+        <span class="chip-label">QWK · validación</span>
       </div>
     </div>
   </div>
@@ -88,29 +80,14 @@
   <div class="shell">
     <div class="section-head">
       <span class="eyebrow">Desempeño</span>
-      <h2>Resultados sobre el conjunto de test</h2>
-      <p>Métricas calculadas sobre datos que el modelo no vio durante el entrenamiento.</p>
+      <h2>Resultado de validación</h2>
+      <p>Medido en un fold de validación (fold 0) apartado del entrenamiento. Todavía no hay un conjunto de test independiente.</p>
     </div>
     <div class="metric-grid">
       <div class="metric-card">
-        <div class="metric-value">{{ '%.3f'|format(test_metrics.get('qwk')) if test_metrics.get('qwk') is not none else '—' }}</div>
+        <div class="metric-value">{{ '%.3f'|format(val_metrics.get('qwk')) if val_metrics.get('qwk') is not none else '—' }}</div>
         <div class="metric-label">QWK</div>
         <p class="metric-desc">Quadratic Weighted Kappa (métrica principal)</p>
-      </div>
-      <div class="metric-card">
-        <div class="metric-value">{{ '%.3f'|format(test_metrics.get('f1_macro')) if test_metrics.get('f1_macro') is not none else '—' }}</div>
-        <div class="metric-label">F1 macro</div>
-        <p class="metric-desc">Promedio no ponderado entre las 5 clases</p>
-      </div>
-      <div class="metric-card">
-        <div class="metric-value">{{ '%.3f'|format(test_metrics.get('balanced_acc')) if test_metrics.get('balanced_acc') is not none else '—' }}</div>
-        <div class="metric-label">Balanced Acc.</div>
-        <p class="metric-desc">Exactitud ajustada por desbalance de clases</p>
-      </div>
-      <div class="metric-card">
-        <div class="metric-value">{{ '%.3f'|format(test_metrics.get('auc_roc_macro')) if test_metrics.get('auc_roc_macro') is not none else '—' }}</div>
-        <div class="metric-label">AUC-ROC</div>
-        <p class="metric-desc">Área bajo la curva ROC (macro promedio)</p>
       </div>
     </div>
     <p class="metric-note">

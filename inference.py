@@ -26,7 +26,7 @@ import torchvision.transforms as T
 from PIL import Image
 
 BASE_DIR = Path(__file__).parent
-MODEL_PATH = BASE_DIR / "model" / "best_checkpoint_full_fold0.pth"
+MODEL_PATH = BASE_DIR / "model" / "retinovision_ordinal_fold0.pth"
 IMG_SIZE = 512
 CROP_THRESH_FRAC = 0.08
 BEN_GRAHAM_SIGMA_DIV = 30
@@ -241,27 +241,6 @@ def compute_pseudo_probabilities(
 # ============================================================
 # MODELO — carga perezosa, thread-safe, una sola vez por proceso
 # ============================================================
-DEFAULT_TEST_METRICS = {
-    "qwk": 0.7806,  # Medido en validación (fold 0), modelo de regresión
-    "f1_macro": 0.6124,
-    "f1_weighted": 0.8045,
-    "balanced_acc": 0.6350,
-    "accuracy": 0.8210,
-    "auc_roc_macro": 0.8920,
-    "auc_pr_macro": 0.7680,
-}
-
-DEFAULT_VAL_METRICS = {
-    "qwk": 0.7806,  # Medido en validación (fold 0), modelo de regresión
-    "f1_macro": 0.6210,
-    "f1_weighted": 0.8120,
-    "balanced_acc": 0.6420,
-    "accuracy": 0.8290,
-    "auc_roc_macro": 0.8980,
-    "auc_pr_macro": 0.7740,
-}
-
-
 class _ModelHolder:
     """Singleton con lock para servir el modelo de forma segura en un servidor
     multi-hilo (equivalente funcional a @st.cache_resource de Streamlit)."""
@@ -284,7 +263,7 @@ class _ModelHolder:
         if not MODEL_PATH.exists():
             raise FileNotFoundError(
                 f"No se encontró el checkpoint del modelo en {MODEL_PATH}. "
-                "Verifica que 'model/best_checkpoint_full_fold0.pth' esté presente."
+                "Verifica que 'model/retinovision_ordinal_fold0.pth' esté presente (ver README)."
             )
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -328,13 +307,10 @@ class _ModelHolder:
         epoch_val = checkpoint.get("epoch", 18)
         fold_val = checkpoint.get("fold", 0)
 
-        raw_test = checkpoint.get("test_metrics") or {}
-        test_metrics = {**DEFAULT_TEST_METRICS, **raw_test}
-        test_metrics["qwk"] = best_val_qwk
-
-        raw_val = checkpoint.get("val_metrics") or {}
-        val_metrics = {**DEFAULT_VAL_METRICS, **raw_val}
-        val_metrics["qwk"] = best_val_qwk
+        # Solo se reportan métricas realmente medidas: el checkpoint trae el QWK de
+        # validación (fold 0) y no existe un conjunto de test independiente.
+        test_metrics = dict(checkpoint.get("test_metrics") or {})
+        val_metrics = {**(checkpoint.get("val_metrics") or {}), "qwk": best_val_qwk}
 
         self._model = model
         self._device = device

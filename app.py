@@ -15,6 +15,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -97,7 +98,7 @@ def index():
     return render_template(
         "index.html",
         active_page="inicio",
-        test_metrics=metadata.get("test_metrics", {}),
+        val_metrics=metadata.get("val_metrics", {}),
         disclaimer=inference.DISCLAIMER,
         class_names=inference.CLASS_NAMES,
         class_descriptions=inference.CLASS_DESCRIPTIONS,
@@ -113,7 +114,7 @@ def classifier_page():
         active_page="clasificador",
         disclaimer=inference.DISCLAIMER,
         img_size=metadata.get("img_size", inference.IMG_SIZE),
-        test_metrics=metadata.get("test_metrics", {}),
+        val_metrics=metadata.get("val_metrics", {}),
         num_classes=inference.NUM_CLASSES,
     )
 
@@ -309,4 +310,9 @@ def api_health():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    # Debug y acceso desde la red local son opt-in: FLASK_DEBUG=1 / HOST=0.0.0.0.
+    app.run(
+        host=os.environ.get("HOST", "127.0.0.1"),
+        port=int(os.environ.get("PORT", "5000")),
+        debug=os.environ.get("FLASK_DEBUG") == "1",
+    )
