@@ -49,6 +49,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB por imagen subida
 
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
+MAX_IMAGE_PIXELS = 40_000_000  # una foto de fondo de ojo típica ronda 2-20 MP
 
 # Almacén simple (JSON Lines) para reportes de "esta clasificación no parece
 # correcta". No es una base de datos de verdad: es material crudo para
@@ -159,8 +160,15 @@ def api_classify():
 
     try:
         image_bytes = file.read()
-        image_pil = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    except UnidentifiedImageError:
+        image_pil = Image.open(io.BytesIO(image_bytes))
+        width, height = image_pil.size
+        if width * height > MAX_IMAGE_PIXELS:
+            return jsonify({"error": "La imagen es demasiado grande (máximo 40 megapíxeles)."}), 400
+        image_pil = image_pil.convert("RGB")
+    except Image.DecompressionBombError:
+        return jsonify({"error": "La imagen es demasiado grande (máximo 40 megapíxeles)."}), 400
+    except (UnidentifiedImageError, OSError, ValueError):
+        # OSError cubre archivos truncados o corruptos; antes devolvían un 500.
         return jsonify({"error": "El archivo no es una imagen válida."}), 400
 
     try:
@@ -305,8 +313,10 @@ def api_health():
     try:
         inference.load_model()
         return jsonify({"status": "ok", "model_loaded": True})
-    except Exception as exc:  # pragma: no cover - defensivo
-        return jsonify({"status": "degraded", "model_loaded": False, "detail": str(exc)}), 503
+    except Exception:  # pragma: no cover - defensivo
+        # El detalle (incluye rutas del servidor) va al log, no a la respuesta.
+        logger.exception("El modelo no se pudo cargar")
+        return jsonify({"status": "degraded", "model_loaded": False}), 503
 
 
 if __name__ == "__main__":

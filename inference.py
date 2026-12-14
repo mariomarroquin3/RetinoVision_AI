@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import io
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -238,6 +239,20 @@ def compute_pseudo_probabilities(
     return clase, pseudo_probs
 
 
+def _numpy_scalar_type():
+    core = getattr(np, "_core", None) or np.core  # NumPy 2.x vs 1.x
+    return core.multiarray.scalar
+
+
+def _load_checkpoint_safely(path: Path, device) -> dict:
+    """Carga el checkpoint con weights_only=True (sin ejecutar código arbitrario
+    del pickle). Los umbrales se guardaron como escalares de NumPy, así que solo
+    se permite esa clase concreta además de los tensores."""
+    with torch.serialization.safe_globals([_numpy_scalar_type(), np.dtype, type(np.dtype("float64"))]):
+        return torch.load(path, map_location=device, weights_only=True)
+
+
+
 # ============================================================
 # MODELO — carga perezosa, thread-safe, una sola vez por proceso
 # ============================================================
@@ -267,7 +282,7 @@ class _ModelHolder:
             )
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        checkpoint = torch.load(MODEL_PATH, map_location=device, weights_only=False)
+        checkpoint = _load_checkpoint_safely(MODEL_PATH, device)
 
         # 1. Cargar y ordenar thresholds obligatorios desde el checkpoint
         if "thresholds" in checkpoint:
@@ -352,8 +367,16 @@ class GradCAM:
         self.model = model
         self.gradients = None
         self.activations = None
-        target_layer.register_forward_hook(self._save_activation)
-        target_layer.register_full_backward_hook(self._save_gradient)
+        self._handles = [
+            target_layer.register_forward_hook(self._save_activation),
+            target_layer.register_full_backward_hook(self._save_gradient),
+        ]
+
+    def remove(self) -> None:
+        """Quita los hooks del modelo compartido; sin esto se acumulan 2 por petición."""
+        for handle in self._handles:
+            handle.remove()
+        self._handles = []
 
     def _save_activation(self, module, input, output):
         self.activations = output.detach()
@@ -409,14 +432,23 @@ def overlay_heatmap(heatmap: np.ndarray, original_image_pil: Image.Image, alpha:
     return Image.fromarray(overlay), Image.fromarray(heatmap_colored)
 
 
+# Los hooks de Grad-CAM y el backward() se aplican sobre el modelo compartido, así
+# que dos peticiones simultáneas se pisarían las activaciones/gradientes.
+_INFERENCE_LOCK = threading.Lock()
+
+
 def run_inference_with_gradcam(model, device, thresholds: np.ndarray, image_pil: Image.Image) -> dict[str, Any]:
     processed_image = preprocess_image(image_pil)
     input_tensor = eval_transform(processed_image).unsqueeze(0).to(device)
     input_tensor.requires_grad_(False)
 
     target_layer = model.conv_head  # última capa convolucional de EfficientNet-B3 (timm)
-    cam = GradCAM(model, target_layer)
-    heatmap, predicted_class, probs, pred_continuo = cam.generate(input_tensor, thresholds)
+    with _INFERENCE_LOCK:
+        cam = GradCAM(model, target_layer)
+        try:
+            heatmap, predicted_class, probs, pred_continuo = cam.generate(input_tensor, thresholds)
+        finally:
+            cam.remove()
 
     display_image = processed_image.resize((DISPLAY_IMG_SIZE, DISPLAY_IMG_SIZE), Image.LANCZOS)
     overlay_img, heatmap_img = overlay_heatmap(heatmap, display_image)

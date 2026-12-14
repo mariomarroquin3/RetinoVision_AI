@@ -209,7 +209,7 @@ def _try_llm_generation(user_message: str, model: str) -> str | None:
             "Content-Type": "application/json",
             # OpenRouter recomienda estos dos headers para identificar la app
             # en su dashboard; no son secretos ni afectan la respuesta.
-            "HTTP-Referer": "https://github.com/mariomarroquin3/retinovision-ai",
+            "HTTP-Referer": "https://github.com/mariomarroquin3/RetinoVision_AI",
             "X-Title": "RetinoVision AI",
         },
     )
