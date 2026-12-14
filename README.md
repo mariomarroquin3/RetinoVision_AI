@@ -1,75 +1,116 @@
 # RetinoVision AI
 
-Diabetic retinopathy grading from retinal fundus photographs, with visual explanations and an explicit "not sure" answer when the evidence is ambiguous.
+[Español](README.es.md) · English
 
-> Academic and demonstration project. It is not a medical device and must not be used for clinical diagnosis. Spanish documentation: [README_ES.md](README_ES.md).
+Web app that grades **diabetic retinopathy** (5 stages, 0–4) from retinal fundus photographs and shows
+*why* with Grad-CAM heatmaps. Built for the EUREKA competition (health sciences) in El Salvador.
 
-## What it does
+> **Academic demo, not a medical device.** Results must never be used for clinical diagnosis. Any
+> finding has to be confirmed by an eye-care professional.
+>
+> The web interface is currently in **Spanish**.
 
-- Grades a fundus image into one of five severity levels (0 = no retinopathy, 4 = proliferative).
-- Shows a Grad-CAM heat map so a person can check whether the network looks at retinal lesions or at irrelevant artifacts such as lens reflections.
-- Flags the result as uncertain when three or more classes compete closely or the top probability is low, instead of forcing a grade.
-- Explains the result in plain language using a small local knowledge base. If no language-model key is configured or the API fails, it falls back to a deterministic template built from the same context.
-- Lists eye-care centers in El Salvador. The curated directory is documented source by source in [FUENTES.md](FUENTES.md); anything from live OpenStreetMap queries is shown with an "unverified" warning.
+## Features
 
-## Model
+- **Grading with explainability** — EfficientNet-B3 ordinal-regression model with Grad-CAM over the last
+  convolutional layer.
+- **Uncertainty abstention** — when the model cannot separate stages with confidence, the app says so and
+  recommends seeing a professional instead of showing a single class as if it were reliable.
+- **Plain-language explanation (RAG)** — retrieves passages from a local clinical knowledge base and writes the
+  explanation with an LLM via [OpenRouter](https://openrouter.ai) (optional). Without an API key, or if the
+  call fails, it falls back to a deterministic template: the feature never breaks.
+- **Care-center map** — verified directory of ophthalmology centers (public MINSAL network in El Salvador, with
+  sources in [`FUENTES.md`](FUENTES.md)) plus live OpenStreetMap search, distance to the nearest center and
+  WhatsApp sharing.
+- **Follow-up tools** — printable PDF report, local history with trend comparison (stored only in your browser),
+  calendar reminder (`.ics`) for the next check-up, and a "this looks wrong" feedback report.
 
-- **Backbone:** `tf_efficientnet_b3.ns_jft_in1k` (EfficientNet-B3, pretrained) through `timm`.
-- **Formulation:** ordinal regression (`num_classes=1`) with decision thresholds calibrated by directly optimizing quadratic weighted kappa (QWK). Grades are ordered, so confusing "none" with "mild" is a smaller error than confusing it with "proliferative", and accuracy alone hides that.
-- **Preprocessing:** adaptive crop, Ben Graham illumination normalization, circular mask, resize to 512x512, ImageNet normalization.
-- **Explainability:** Grad-CAM on the `conv_head` activation.
-- **Data:** EyePACS Diabetic Retinopathy (Kaggle), about 35,000 labeled images and heavily imbalanced: most images are grade 0 and grades 3 and 4 are rare.
+## Quick start
 
-## Results
-
-Validation QWK is **0.7806**, measured on a single fold (fold 0) at native 512x512 resolution. This is a validation number from one split, not a cross-validated or independent test result, and it should be read that way.
-
-## Limitations
-
-- One validation fold; no external validation on images from other cameras or populations.
-- Severe and proliferative grades are rare in the training data.
-- Natural-language explanations are generated from a local knowledge base and are not medical advice.
-- The model has not been evaluated for clinical use.
-
-## Run locally
-
-Requires Python 3.10 or newer.
+Requires Python 3.10+. The model checkpoint (43 MB) is included in the repository.
 
 ```bash
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+git clone https://github.com/mariomarroquin3/streamlit_app_v2.git
+cd streamlit_app_v2
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python app.py
 ```
 
-The app starts at `http://127.0.0.1:5000`. The checkpoint loads on the first request that needs it, so that request is slower.
+Open <http://127.0.0.1:5000> and go to **Clasificador** to upload an image (JPG/PNG).
 
-If you have a CUDA GPU, install the matching `torch` and `torchvision` build from https://pytorch.org/get-started/locally/ before `pip install -r requirements.txt`.
+> **PyTorch:** for a CUDA GPU, install the matching `torch`/`torchvision` build from
+> <https://pytorch.org/get-started/locally/> before `pip install -r requirements.txt`. CPU works out of the box.
 
-For production, use `gunicorn -w 1 -b 0.0.0.0:8000 app:app`. Each worker keeps its own copy of the model in memory.
+### Configuration
 
-### Optional configuration
+Copy `.env.example` to `.env`. Everything is optional.
 
-Copy `.env.example` to `.env`. `OPENROUTER_API_KEY` enables the language-model explanation; leave it empty to use the local template. The key is never committed.
+| Variable | Purpose |
+|---|---|
+| `OPENROUTER_API_KEY` | Enables LLM-written explanations. Without it, a local template is used. |
+| `OPENROUTER_MODEL` | Preferred free model; a fallback chain is tried automatically on errors/rate limits. |
+| `FLASK_DEBUG=1` | Flask debug mode (off by default). |
+| `HOST` / `PORT` | Bind address/port (defaults: `127.0.0.1` / `5000`). Use `HOST=0.0.0.0` to open it on your LAN. |
+
+### Production
+
+```bash
+gunicorn -w 1 -b 0.0.0.0:8000 app:app
+```
+
+Each worker loads its own copy of the model; keep `-w 1` on small machines. Rate limits (per IP) are in
+memory, so with several workers use a shared backend such as Redis.
+
+## About the model
+
+| | |
+|---|---|
+| Architecture | `tf_efficientnet_b3.ns_jft_in1k` via [timm](https://github.com/huggingface/pytorch-image-models), one continuous output (ordinal regression) |
+| Decision rule | 4 thresholds, tuned to maximize QWK, map the score to stages 0–4 |
+| Input | 512×512 — adaptive crop, Ben Graham illumination normalization, circular mask, ImageNet statistics |
+| Training data | [EyePACS (Kaggle)](https://www.kaggle.com/c/diabetic-retinopathy-detection) |
+| Reported metric | **QWK 0.7806** on validation fold 0 (epoch 18) |
+
+Be aware of what that number means:
+
+- It was measured on **one validation fold**, not an independent test set, and the thresholds were tuned on
+  that same fold, so it is likely optimistic. F1, AUC and accuracy are **not** reported because they were
+  not measured.
+- The percentages shown per class are **not calibrated probabilities**. The model outputs a single score; the
+  per-class bars are a visual approximation based on the distance to the decision thresholds.
+- Trained only on EyePACS images; performance on other cameras or populations is unknown.
+- The hardest boundary is *no retinopathy* vs. *mild*.
+
+## API
+
+| Route | Description |
+|---|---|
+| `POST /api/clasificar` | Multipart image upload → stage, score, per-class bars, Grad-CAM images. 15/min per IP |
+| `POST /api/explicar` | Plain-language explanation of a result (RAG). 10/min per IP |
+| `POST /api/reportar` | Stores a "this looks wrong" report (metadata only, never the image). 5/min per IP |
+| `GET /api/salud` | Model health check |
+
+Pages: `/` (home), `/clasificador`, `/metricas`, `/acerca`, `/lugares-de-ayuda`.
 
 ## Project layout
 
 ```
-app.py                Flask server: pages and JSON API
-inference.py          Model loading, preprocessing, Grad-CAM, uncertainty rule
-rag.py                Explanation generation (retrieval + template fallback)
-rag_knowledge.py      Local clinical knowledge base
-model/                Trained checkpoint
-templates/, static/   Web interface
-FUENTES.md            Sources and verification for the eye-care directory
+app.py              Flask server: pages + JSON API, rate limiting
+inference.py        Model loading, preprocessing, Grad-CAM, uncertainty detection
+rag.py              LLM explanation with fallback chain and template fallback
+rag_knowledge.py    Local clinical knowledge base used for retrieval
+model/              Model checkpoint (weights + thresholds)
+templates/ static/  Jinja2 pages, CSS and JavaScript (map, classifier, history)
+FUENTES.md          Sources and verification of the care-center directory
 ```
 
-## API
+## Privacy
 
-| Route | Purpose |
-|---|---|
-| `POST /api/clasificar` | Receives an image and returns the grade, probabilities, uncertainty flag and Grad-CAM overlay |
-| `POST /api/explicar` | Plain-language explanation of a result |
-| `GET /api/salud` | Model status for health checks |
+Uploaded images are processed in memory and never stored. The history lives in your browser's
+`localStorage`. Feedback reports contain only numeric metadata and an optional comment.
 
-Pages: `/` home, `/clasificador` classifier, `/metricas` metrics, `/acerca` methodology, `/lugares-de-ayuda` help centers.
+## License
+
+[MIT](LICENSE). The EyePACS dataset has its own terms; see the Kaggle competition page.
