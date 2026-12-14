@@ -59,6 +59,56 @@
     {% endif %}
 
     <div class="explainer" style="margin-top: 40px;">
+      <h2>Validación externa</h2>
+      <p>
+        Para saber cómo se comporta con imágenes que nunca vio, se evaluó el modelo en dos conjuntos
+        públicos de otras fuentes, <b>sin reajustar nada</b> (mismos umbrales del checkpoint).
+        "Referible" significa etapa moderada o peor.
+      </p>
+      <div class="table-wrap" style="overflow-x: auto;">
+        <table class="ext-table" style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
+          <thead>
+            <tr style="text-align: left; border-bottom: 1px solid var(--line);">
+              <th style="padding: 8px;">Conjunto</th>
+              <th style="padding: 8px;">QWK (IC 95 %)</th>
+              <th style="padding: 8px;">Sensibilidad referible</th>
+              <th style="padding: 8px;">Especificidad referible</th>
+              <th style="padding: 8px;">AUC referible</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 8px;">IDRiD (455 imágenes)</td>
+              <td style="padding: 8px;">0.862 (0.833–0.886)</td>
+              <td style="padding: 8px;">0.928</td>
+              <td style="padding: 8px;">0.914</td>
+              <td style="padding: 8px;">0.982</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px;">APTOS 2019 (500 imágenes, 100 por grado)</td>
+              <td style="padding: 8px;">0.803 (0.765–0.834)</td>
+              <td style="padding: 8px;">0.977</td>
+              <td style="padding: 8px;">0.625*</td>
+              <td style="padding: 8px;">0.934</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        * La especificidad es baja porque la muestra de APTOS está balanceada (100 imágenes por etapa).
+        Reponderada a las frecuencias naturales de ese conjunto sería de aproximadamente 0.87, con sensibilidad
+        de aproximadamente 0.95.
+      </p>
+      <p class="note">
+        <b>Limitación importante:</b> el modelo no es fiable en las etapas intermedias. Solo clasifica
+        correctamente el 18 % de los casos leves (en ambos conjuntos) y entre el 20 % y el 39 % de los moderados;
+        suele subirlos a una etapa más severa. Por eso la aplicación tiende a sobrestimar la severidad.
+        Se trata de una sola ejecución de un solo checkpoint, sobre datos con cierto ruido de etiquetado, y
+        <b>no constituye una validación clínica</b>.
+      </p>
+    </div>
+
+    <div class="explainer">
       <h2>¿Por qué QWK y no solo accuracy?</h2>
       <p>
         Este problema posee clases ordinales (0 = sin retinopatía → 4 = proliferativa), no categorías

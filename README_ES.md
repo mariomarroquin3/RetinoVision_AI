@@ -81,8 +81,25 @@ Qué significa ese número:
   reportan porque no se midieron.
 - Los porcentajes por clase **no son probabilidades calibradas**: el modelo produce un solo puntaje y las
   barras son una aproximación visual basada en la distancia a los umbrales.
-- Entrenado solo con imágenes de EyePACS; el desempeño con otras cámaras o poblaciones es desconocido.
+- Entrenado solo con imágenes de EyePACS. En dos conjuntos públicos externos (no usados para entrenar ni ajustar)
+  alcanzó QWK 0.86 (IDRiD, n=455) y 0.80 (APTOS 2019, muestra balanceada de 500), con sensibilidad para
+  retinopatía referible de 0.93–0.98. Ver [Validación externa](#validación-externa).
+- **No es fiable en las etapas intermedias**: *leve* y *moderada* suelen predecirse como una etapa más
+  severa, así que la app tiende a sobrestimar la severidad. Toma la etapa como una orientación de tamizaje, no como diagnóstico.
 - La frontera más difícil es *sin retinopatía* vs. *leve*.
+
+### Validación externa
+
+Umbrales sin tocar, un solo pase, IC 95 % por bootstrap. "Referible" = moderada o peor.
+
+| Conjunto | QWK (IC 95 %) | Sensibilidad referible | Especificidad referible | AUC |
+|---|---|---|---|---|
+| IDRiD (455 imágenes) | 0.862 (0.833–0.886) | 0.928 | 0.914 | 0.982 |
+| APTOS 2019 (500 imágenes, 100 por grado) | 0.803 (0.765–0.834) | 0.977 | 0.625* | 0.934 |
+
+\* La especificidad es baja porque la muestra está balanceada; reponderada a las frecuencias naturales de APTOS
+es de ≈ 0.87 (sensibilidad ≈ 0.95). El recall de *leve* y *moderada* es solo 0.18–0.39. Detalles, salvedades y los
+scripts para reproducirlo están en [`evaluation/`](evaluation/README.md) (en inglés). No es una validación clínica.
 
 ## API
 
