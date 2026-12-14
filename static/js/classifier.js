@@ -68,8 +68,8 @@
 
   // Etiqueta cualitativa de confianza: un número crudo como "43.8%" no deja
   // claro por sí solo si es una predicción confiable o no — el banner de
-  // incertidumbre solo se activa cuando varias clases compiten muy de
-  // cerca, así que un resultado "no técnicamente incierto" pero con
+  // incertidumbre solo se activa cuando el puntaje cae muy cerca de un
+  // umbral entre etapas, así que un resultado "no técnicamente incierto" pero con
   // confianza baja (p. ej. 43.8%) podía leerse como más confiable de lo
   // que realmente es.
   function confidenceTagInfo(confidence) {
