@@ -31,8 +31,8 @@ en El Salvador.
 Requiere Python 3.10+. El checkpoint del modelo (43 MB) ya viene en el repositorio.
 
 ```bash
-git clone https://github.com/mariomarroquin3/streamlit_app_v2.git
-cd streamlit_app_v2
+git clone https://github.com/mariomarroquin3/RetinoVision_AI.git
+cd RetinoVision_AI
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
